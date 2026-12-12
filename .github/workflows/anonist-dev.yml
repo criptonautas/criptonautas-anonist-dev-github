@@ -1,0 +1,123 @@
+name: anonist-dev
+
+on:
+  workflow_call:
+    inputs:
+      discourse_url:
+        type: string
+        default: https://comunidad.criptonautas.co
+      discourse_username:
+        type: string
+        default: anonist_dev
+      plugin_marketplaces:
+        type: string
+        default: |
+          https://github.com/criptonautas/nautas-skills.git
+          https://github.com/ayghri/i-have-adhd.git
+          https://github.com/anthropics/claude-plugins-official.git
+      plugins:
+        type: string
+        default: |
+          comunidad@criptonautas
+          marca@criptonautas
+          i-have-adhd@i-have-adhd
+          frontend-design@claude-plugins-official
+      max_turns:
+        type: number
+        default: 40
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: true
+      ANONIST_DEV_APP_ID:
+        required: true
+      ANONIST_DEV_APP_PRIVATE_KEY:
+        required: true
+      DISCOURSE_API_KEY:
+        required: true
+
+jobs:
+  anonist-dev:
+    if: >-
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@anonist_dev')) ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@anonist_dev')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@anonist_dev'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Get anonist-dev app token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.ANONIST_DEV_APP_ID }}
+          private-key: ${{ secrets.ANONIST_DEV_APP_PRIVATE_KEY }}
+
+      - name: Resolve bot identity
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          echo "name=${APP_SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 1
+
+      # i-have-adhd only applies on demand; this flag file turns it on for every session.
+      - name: Enable i-have-adhd output style
+        run: mkdir -p ~/.claude && touch ~/.claude/.i-have-adhd-always
+
+      - name: Run anonist_dev
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          trigger_phrase: "@anonist_dev"
+          branch_prefix: anonist-dev/
+          bot_name: ${{ steps.bot.outputs.name }}
+          bot_id: ${{ steps.bot.outputs.id }}
+          use_sticky_comment: true
+          plugin_marketplaces: ${{ inputs.plugin_marketplaces }}
+          plugins: ${{ inputs.plugins }}
+          claude_args: --max-turns ${{ inputs.max_turns }}
+
+      - name: Open pull request and reply in Discourse
+        if: success() && steps.claude.outputs.branch_name != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ steps.claude.outputs.branch_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          DISCOURSE_URL: ${{ inputs.discourse_url }}
+          DISCOURSE_API_KEY: ${{ secrets.DISCOURSE_API_KEY }}
+          DISCOURSE_USERNAME: ${{ inputs.discourse_username }}
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$REPO" --jq .default_branch)
+          ahead=$(gh api "repos/$REPO/compare/$base...$BRANCH" --jq .ahead_by 2>/dev/null || echo 0)
+          if [ "$ahead" -eq 0 ]; then echo "No commits on $BRANCH, nothing to open"; exit 0; fi
+
+          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json url --jq '.[0].url // empty')
+          if [ -z "$pr" ]; then
+            pr=$(gh pr create -R "$REPO" --head "$BRANCH" --base "$base" \
+              --title "$ISSUE_TITLE" --body "Closes #$ISSUE_NUMBER")
+          fi
+          echo "Pull request: $pr"
+
+          # The issue body is untrusted: accept only the exact marker with a numeric id.
+          topic_id=$(printf '%s' "$ISSUE_BODY" | grep -oE '<!-- discourse-topic-id: [0-9]{1,12} -->' | grep -oE '[0-9]+' | head -1 || true)
+          if [ -z "$topic_id" ]; then echo "No Discourse topic marker, skipping reply"; exit 0; fi
+
+          # A bare URL on its own line becomes a onebox with live PR status.
+          jq -n --argjson topic_id "$topic_id" --arg raw "$pr" '{topic_id: $topic_id, raw: $raw}' |
+            curl -fsS -X POST "$DISCOURSE_URL/posts.json" \
+              -H "Api-Key: $DISCOURSE_API_KEY" -H "Api-Username: $DISCOURSE_USERNAME" \
+              -H "Content-Type: application/json" --data @- > /dev/null
+          echo "Replied in topic $topic_id"
