@@ -26,7 +26,7 @@ Topic de Discourse → agente anonist_dev → herramienta create_dev_task → is
 
 1. Configuración de la organización → Developer settings → GitHub Apps → New GitHub App, con el nombre `anonist-dev`. Webhook: desactivado.
 2. Permisos de repositorio: Contents, Issues y Pull requests, lectura y escritura.
-3. Generá una clave privada e instalá la app en los repos donde anonist_dev puede trabajar.
+3. Creá una clave privada en **Credentials → Key pairs → New key** de la app, e instalá la app en los repos donde anonist_dev puede trabajar.
 
 ### 2. Secrets de la organización
 
@@ -35,7 +35,7 @@ Topic de Discourse → agente anonist_dev → herramienta create_dev_task → is
 | `ANTHROPIC_API_KEY` | API key de Anthropic |
 | `ANONIST_DEV_APP_ID` | App ID de `anonist-dev` |
 | `ANONIST_DEV_APP_PRIVATE_KEY` | Contenido de la clave `.pem` |
-| `DISCOURSE_API_KEY` | API key de Discourse, usuario único `anonist_dev` (el usuario bot del agente), alcance granular Topics → write |
+| `DISCOURSE_API_KEY` | Opcional hasta configurar Discourse. API key de Discourse, usuario único `anonist_dev` (el usuario bot del agente), alcance granular Topics → write |
 
 ### 3. Cada repo
 

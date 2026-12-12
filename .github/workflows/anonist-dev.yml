@@ -33,7 +33,7 @@ on:
       ANONIST_DEV_APP_PRIVATE_KEY:
         required: true
       DISCOURSE_API_KEY:
-        required: true
+        required: false
 
 jobs:
   anonist-dev:
@@ -112,6 +112,7 @@ jobs:
           echo "Pull request: $pr"
 
           # The issue body is untrusted: accept only the exact marker with a numeric id.
+          if [ -z "$DISCOURSE_API_KEY" ]; then echo "DISCOURSE_API_KEY not set, skipping reply"; exit 0; fi
           topic_id=$(printf '%s' "$ISSUE_BODY" | grep -oE '<!-- discourse-topic-id: [0-9]{1,12} -->' | grep -oE '[0-9]+' | head -1 || true)
           if [ -z "$topic_id" ]; then echo "No Discourse topic marker, skipping reply"; exit 0; fi
 
