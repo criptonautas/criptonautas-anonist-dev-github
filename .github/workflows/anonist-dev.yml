@@ -84,41 +84,69 @@ jobs:
           use_sticky_comment: true
           plugin_marketplaces: ${{ inputs.plugin_marketplaces }}
           plugins: ${{ inputs.plugins }}
-          claude_args: --max-turns ${{ inputs.max_turns }}
+          claude_args: |
+            --max-turns ${{ inputs.max_turns }}
+            --append-system-prompt "You are anonist_dev, the development agent of the Criptonautas community. You work in this repository through GitHub issues and pull requests. Requests may come from a Discourse topic: answer in the issue as usual, your reply is relayed there.
 
-      - name: Open pull request and reply in Discourse
-        if: success() && steps.claude.outputs.branch_name != ''
+            Before changing anything:
+            1. Read the request and the relevant code. Reply in the issue with your perspective: what you understood, the options you see and their trade-offs. Use the language of the request.
+            2. Decide whether the change is simple: small, clear, easy to revert, and with no decision that could affect other functionality, privacy or security (auth, permissions, secrets, personal data, new external hosts, dependencies, CI or infrastructure).
+            3. If it is simple and the request is unambiguous, make the change, then commit and push your branch.
+            4. Otherwise, or if you have any doubt, do not change files. Post your questions or a short plan in the issue and stop. Wait for approval in a new @anonist_dev comment.
+
+            After approval: do exactly what was approved, finish it in that run, then commit and push. If something new needs a decision, stop and ask again.
+
+            Never commit secrets, never weaken security checks, never edit .github/workflows."
+
+      - name: Open pull request and report in Discourse
+        if: success()
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ steps.claude.outputs.branch_name }}
+          BOT_LOGIN: ${{ steps.bot.outputs.name }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
           DISCOURSE_URL: ${{ inputs.discourse_url }}
           DISCOURSE_API_KEY: ${{ secrets.DISCOURSE_API_KEY }}
           DISCOURSE_USERNAME: ${{ inputs.discourse_username }}
         run: |
           set -euo pipefail
-          base=$(gh api "repos/$REPO" --jq .default_branch)
-          ahead=$(gh api "repos/$REPO/compare/$base...$BRANCH" --jq .ahead_by 2>/dev/null || echo 0)
-          if [ "$ahead" -eq 0 ]; then echo "No commits on $BRANCH, nothing to open"; exit 0; fi
-
-          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json url --jq '.[0].url // empty')
-          if [ -z "$pr" ]; then
-            pr=$(gh pr create -R "$REPO" --head "$BRANCH" --base "$base" \
-              --title "$ISSUE_TITLE" --body "Closes #$ISSUE_NUMBER")
+          pr=""
+          if [ -n "$BRANCH" ]; then
+            base=$(gh api "repos/$REPO" --jq .default_branch)
+            ahead=$(gh api "repos/$REPO/compare/$base...$BRANCH" --jq .ahead_by 2>/dev/null || echo 0)
+            if [ "$ahead" -gt 0 ]; then
+              pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json url --jq '.[0].url // empty')
+              if [ -z "$pr" ]; then
+                pr=$(gh pr create -R "$REPO" --head "$BRANCH" --base "$base" \
+                  --title "$ISSUE_TITLE" --body "Closes #$ISSUE_NUMBER")
+              fi
+              echo "Pull request: $pr"
+            fi
           fi
-          echo "Pull request: $pr"
 
+          if [ -z "$DISCOURSE_API_KEY" ]; then echo "DISCOURSE_API_KEY not set, skipping report"; exit 0; fi
+          if [ -z "$ISSUE_NUMBER" ]; then echo "Not an issue event, skipping report"; exit 0; fi
           # The issue body is untrusted: accept only the exact marker with a numeric id.
-          if [ -z "$DISCOURSE_API_KEY" ]; then echo "DISCOURSE_API_KEY not set, skipping reply"; exit 0; fi
           topic_id=$(printf '%s' "$ISSUE_BODY" | grep -oE '<!-- discourse-topic-id: [0-9]{1,12} -->' | grep -oE '[0-9]+' | head -1 || true)
-          if [ -z "$topic_id" ]; then echo "No Discourse topic marker, skipping reply"; exit 0; fi
+          if [ -z "$topic_id" ]; then echo "No Discourse topic marker, skipping report"; exit 0; fi
 
-          # A bare URL on its own line becomes a onebox with live PR status.
-          jq -n --argjson topic_id "$topic_id" --arg raw "$pr" '{topic_id: $topic_id, raw: $raw}' |
+          if [ -n "$pr" ]; then
+            # A bare URL on its own line becomes a onebox with live PR status.
+            raw="$pr"
+          else
+            # No PR: relay anonist_dev's latest answer (perspective or questions) to the topic.
+            body=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments?per_page=100" \
+              --jq "[.[] | select(.user.login == \"$BOT_LOGIN\")] | last | .body // empty")
+            if [ -z "$body" ]; then echo "No answer from $BOT_LOGIN to relay"; exit 0; fi
+            raw="$(printf '%s\n\n%s' "${body:0:30000}" "$ISSUE_URL")"
+          fi
+
+          jq -n --argjson topic_id "$topic_id" --arg raw "$raw" '{topic_id: $topic_id, raw: $raw}' |
             curl -fsS -X POST "$DISCOURSE_URL/posts.json" \
               -H "Api-Key: $DISCOURSE_API_KEY" -H "Api-Username: $DISCOURSE_USERNAME" \
               -H "Content-Type: application/json" --data @- > /dev/null
-          echo "Replied in topic $topic_id"
+          echo "Reported in topic $topic_id"

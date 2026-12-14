@@ -18,6 +18,7 @@ Discourse topic → anonist_dev agent → create_dev_task tool → GitHub issue 
 | `.github/workflows/anonist-dev.yml` | Reusable workflow: runs Claude Code, opens the PR, replies in Discourse |
 | `examples/anonist-dev.yml` | Caller workflow to copy into each repo |
 | `discourse/create-dev-task.js` | Discourse AI custom tool that opens the issue |
+| `discourse/comment-dev-task.js` | Discourse AI custom tool that sends answers and approvals to the issue |
 | `discourse/agent-prompt.md` | System prompt of the anonist_dev agent |
 
 ## Setup
@@ -56,8 +57,8 @@ jobs:
 ### 4. Discourse
 
 1. **Secret:** Admin → AI → Secrets, a fine-grained GitHub PAT with Issues read and write on the `criptonautas` repos.
-2. **Tool:** Admin → Plugins → Discourse AI → Tools → New tool `create_dev_task`, with string parameters `repo`, `title` and `request` (all required), the script from `discourse/create-dev-task.js`, and a secret contract with alias `github_token` bound to the secret above.
-3. **Agent:** new agent `anonist_dev` with the prompt from `discourse/agent-prompt.md`, the tool `create_dev_task`, and access limited to the developers group. Discourse names its bot user `anonist_dev_bot`; rename it to `anonist_dev`.
+2. **Tool:** Admin → Plugins → Discourse AI → Tools → New tool `create_dev_task`, with string parameters `repo`, `title` and `request` (all required), the script from `discourse/create-dev-task.js`, and a secret contract with alias `github_token` bound to the secret above. Create `comment_dev_task` the same way, with parameters `repo` (string), `issue_number` (number) and `message` (string), all required, and the script from `discourse/comment-dev-task.js`.
+3. **Agent:** new agent `anonist_dev` with the prompt from `discourse/agent-prompt.md`, the tools `create_dev_task` and `comment_dev_task`, and access limited to the developers group. Discourse names its bot user `anonist_dev_bot`; rename it to `anonist_dev`.
 4. **GitHub plugin (bundled in core):** enable `github pr status enabled`, set `github_onebox_access_tokens` (core setting) and add an organization webhook for Pull requests and Pull request reviews, so the PR onebox shows its live status. Enable `github linkback enabled` with `criptonautas/*` so the PR links back to the topic.
 
 ## Security

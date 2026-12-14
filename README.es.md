@@ -18,6 +18,7 @@ Topic de Discourse → agente anonist_dev → herramienta create_dev_task → is
 | `.github/workflows/anonist-dev.yml` | Workflow reutilizable: corre Claude Code, abre el PR, responde en Discourse |
 | `examples/anonist-dev.yml` | Workflow para copiar en cada repo |
 | `discourse/create-dev-task.js` | Herramienta personalizada de Discourse AI que abre el issue |
+| `discourse/comment-dev-task.js` | Herramienta personalizada de Discourse AI que manda respuestas y aprobaciones al issue |
 | `discourse/agent-prompt.md` | Prompt de sistema del agente anonist_dev |
 
 ## Configuración
@@ -44,8 +45,8 @@ Copiá `examples/anonist-dev.yml` a `.github/workflows/anonist-dev.yml`. Los ski
 ### 4. Discourse
 
 1. **Secret:** Admin → AI → Secrets, un PAT fine-grained de GitHub con Issues de lectura y escritura en los repos de `criptonautas`.
-2. **Herramienta:** Admin → Plugins → Discourse AI → Tools → nueva herramienta `create_dev_task`, con los parámetros de texto `repo`, `title` y `request` (todos obligatorios), el script de `discourse/create-dev-task.js` y un contrato de secret con alias `github_token` vinculado al secret de arriba.
-3. **Agente:** nuevo agente `anonist_dev` con el prompt de `discourse/agent-prompt.md`, la herramienta `create_dev_task` y acceso limitado al grupo de desarrollo. Discourse le pone a su usuario bot `anonist_dev_bot`; renombralo a `anonist_dev`.
+2. **Herramienta:** Admin → Plugins → Discourse AI → Tools → nueva herramienta `create_dev_task`, con los parámetros de texto `repo`, `title` y `request` (todos obligatorios), el script de `discourse/create-dev-task.js` y un contrato de secret con alias `github_token` vinculado al secret de arriba. Creá `comment_dev_task` igual, con los parámetros `repo` (texto), `issue_number` (número) y `message` (texto), todos obligatorios, y el script de `discourse/comment-dev-task.js`.
+3. **Agente:** nuevo agente `anonist_dev` con el prompt de `discourse/agent-prompt.md`, las herramientas `create_dev_task` y `comment_dev_task` y acceso limitado al grupo de desarrollo. Discourse le pone a su usuario bot `anonist_dev_bot`; renombralo a `anonist_dev`.
 4. **Plugin GitHub (incluido en el core):** activá `github pr status enabled`, cargá `github_onebox_access_tokens` (ajuste del core) y agregá un webhook de organización para Pull requests y Pull request reviews, así el onebox del PR muestra su estado en vivo. Activá `github linkback enabled` con `criptonautas/*` para que el PR enlace de vuelta al topic.
 
 ## Seguridad
