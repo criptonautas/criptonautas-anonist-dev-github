@@ -40,7 +40,7 @@ Discourse topic → anonist_dev agent → create_dev_task tool → GitHub issue 
 
 ### 3. Each repo
 
-Copy `examples/anonist-dev.yml` to `.github/workflows/anonist-dev.yml`. Skills in the repo's own `.claude/skills/` load automatically. Default plugins: `comunidad` and `marca` from `nautas-skills`, `i-have-adhd` (always on) and `frontend-design` from the official marketplace. Override them in the caller:
+Copy `examples/anonist-dev.yml` to `.github/workflows/anonist-dev.yml`. Skills in the repo's own `.claude/skills/` load automatically. Default plugins: `comunidad` and `marca` from `nautas-skills`, `i-have-adhd` (always on) and `frontend-design` from the official marketplace. Repositories with an `about.json` or `plugin.rb` also get Discourse's own skills (HTML/CSS, frontend, site settings, themes, blocks), pinned to a commit in the workflow. Override the plugins in the caller:
 
 ```yaml
 jobs:

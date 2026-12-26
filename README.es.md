@@ -40,7 +40,7 @@ Topic de Discourse → agente anonist_dev → herramienta create_dev_task → is
 
 ### 3. Cada repo
 
-Copiá `examples/anonist-dev.yml` a `.github/workflows/anonist-dev.yml`. Los skills del propio repo en `.claude/skills/` se cargan solos. Plugins por defecto: `comunidad` y `marca` de `nautas-skills`, `i-have-adhd` (siempre activo) y `frontend-design` del marketplace oficial; se cambian desde el workflow del repo con `plugin_marketplaces` y `plugins` (ejemplo en el README en inglés).
+Copiá `examples/anonist-dev.yml` a `.github/workflows/anonist-dev.yml`. Los skills del propio repo en `.claude/skills/` se cargan solos. Plugins por defecto: `comunidad` y `marca` de `nautas-skills`, `i-have-adhd` (siempre activo) y `frontend-design` del marketplace oficial; se cambian desde el workflow del repo con `plugin_marketplaces` y `plugins` (ejemplo en el README en inglés). Los repos con `about.json` o `plugin.rb` reciben además los skills oficiales de Discourse (HTML/CSS, frontend, site settings, themes, bloques), fijados a un commit en el workflow.
 
 ### 4. Discourse
 

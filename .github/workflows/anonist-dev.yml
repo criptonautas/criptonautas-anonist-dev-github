@@ -71,6 +71,30 @@ jobs:
       - name: Enable i-have-adhd output style
         run: mkdir -p ~/.claude && touch ~/.claude/.i-have-adhd-always
 
+      # Pinned commits: third-party instructions reach an agent that can push. Bump on purpose.
+      - name: Add Discourse skills
+        if: hashFiles('about.json', 'plugin.rb') != ''
+        env:
+          DISCOURSE_COMMIT: 565a6f7a2782f6e4ac601cce459d6c41426e06e2
+          THEME_SKILLS_COMMIT: 2730535fbbaf2fe92fdb510af434875ef0f30ffc
+        run: |
+          set -euo pipefail
+          add_skills() {
+            local repo=$1 commit=$2 dir=$3 src
+            shift 3
+            src=$(mktemp -d)
+            git clone -q --depth 1 --filter=blob:none --no-checkout "https://github.com/$repo.git" "$src"
+            git -C "$src" fetch -q --depth 1 --filter=blob:none origin "$commit"
+            git -C "$src" checkout -q "$commit" -- "${@/#/$dir/}"
+            cp -r "${@/#/$src/$dir/}" ~/.claude/skills/
+          }
+          mkdir -p ~/.claude/skills
+          add_skills discourse/discourse "$DISCOURSE_COMMIT" .skills \
+            discourse-writing-html-css discourse-frontend-conventions discourse-site-settings
+          add_skills discourse/discourse-theme-skills "$THEME_SKILLS_COMMIT" .claude/skills \
+            discourse-theme-authoring discourse-block-authoring
+          ls ~/.claude/skills
+
       - name: Run anonist_dev
         id: claude
         uses: anthropics/claude-code-action@v1
@@ -96,7 +120,17 @@ jobs:
 
             After approval: do exactly what was approved, finish it in that run, then commit and push. If something new needs a decision, stop and ask again.
 
+            In a Discourse theme or plugin, use the discourse-* skills. There is no running Discourse here: end your reply with what you did not check (viewports, light and dark colors, tests).
+
             Never commit secrets, never weaken security checks, never edit .github/workflows."
+
+      # The action hides Claude's error; show only that line (bad key, no credit, rate limit).
+      - name: Show why Claude failed
+        if: failure() && steps.claude.outcome == 'failure'
+        run: |
+          reason=$(jq -r '[.[] | select(.type == "result" and .is_error)] | last | .result // empty' \
+            "$RUNNER_TEMP/claude-execution-output.json" 2>/dev/null | head -c 300 | tr '\n' ' ' || true)
+          echo "::error::Claude: ${reason:-no reason recorded}"
 
       - name: Open pull request and report in Discourse
         if: success()
@@ -114,6 +148,13 @@ jobs:
           DISCOURSE_USERNAME: ${{ inputs.discourse_username }}
         run: |
           set -euo pipefail
+          # anonist_dev's latest answer: perspective, questions, or what it changed and did not check.
+          answer=""
+          if [ -n "$ISSUE_NUMBER" ]; then
+            answer=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments?per_page=100" \
+              --jq "[.[] | select(.user.login == \"$BOT_LOGIN\")] | last | .body // empty")
+          fi
+
           pr=""
           if [ -n "$BRANCH" ]; then
             base=$(gh api "repos/$REPO" --jq .default_branch)
@@ -122,7 +163,7 @@ jobs:
               pr=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json url --jq '.[0].url // empty')
               if [ -z "$pr" ]; then
                 pr=$(gh pr create -R "$REPO" --head "$BRANCH" --base "$base" \
-                  --title "$ISSUE_TITLE" --body "Closes #$ISSUE_NUMBER")
+                  --title "$ISSUE_TITLE" --body "$(printf 'Closes #%s\n\n%s' "$ISSUE_NUMBER" "${answer:0:30000}")")
               fi
               echo "Pull request: $pr"
             fi
@@ -138,11 +179,8 @@ jobs:
             # A bare URL on its own line becomes a onebox with live PR status.
             raw="$pr"
           else
-            # No PR: relay anonist_dev's latest answer (perspective or questions) to the topic.
-            body=$(gh api "repos/$REPO/issues/$ISSUE_NUMBER/comments?per_page=100" \
-              --jq "[.[] | select(.user.login == \"$BOT_LOGIN\")] | last | .body // empty")
-            if [ -z "$body" ]; then echo "No answer from $BOT_LOGIN to relay"; exit 0; fi
-            raw="$(printf '%s\n\n%s' "${body:0:30000}" "$ISSUE_URL")"
+            if [ -z "$answer" ]; then echo "No answer from $BOT_LOGIN to relay"; exit 0; fi
+            raw="$(printf '%s\n\n%s' "${answer:0:30000}" "$ISSUE_URL")"
           fi
 
           jq -n --argjson topic_id "$topic_id" --arg raw "$raw" '{topic_id: $topic_id, raw: $raw}' |
