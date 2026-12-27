@@ -33,7 +33,8 @@ Discourse topic → anonist_dev agent → create_dev_task tool → GitHub issue 
 
 | Secret | Value |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Anthropic API key |
+| `LITELLM_BASE_URL` | LiteLLM proxy URL, without `/v1` |
+| `LITELLM_API_KEY` | LiteLLM virtual key, limited to `claude-opus` and `claude-sonnet`, with a budget |
 | `ANONIST_DEV_APP_ID` | App ID of `anonist-dev` |
 | `ANONIST_DEV_APP_PRIVATE_KEY` | Contents of the `.pem` key |
 | `DISCOURSE_API_KEY` | Optional until Discourse is set up. Discourse API key, single user `anonist_dev` (the agent's bot user), granular scope Topics → write |
