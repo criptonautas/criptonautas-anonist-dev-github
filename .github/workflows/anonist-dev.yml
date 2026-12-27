@@ -26,9 +26,7 @@ on:
         type: number
         default: 40
     secrets:
-      LITELLM_BASE_URL:
-        required: true
-      LITELLM_API_KEY:
+      CLAUDE_CODE_OAUTH_TOKEN:
         required: true
       ANONIST_DEV_APP_ID:
         required: true
@@ -100,14 +98,8 @@ jobs:
       - name: Run anonist_dev
         id: claude
         uses: anthropics/claude-code-action@v1
-        env:
-          ANTHROPIC_BASE_URL: ${{ secrets.LITELLM_BASE_URL }}
-          # Claude Code picks these by tier; map every tier to a model the LiteLLM key allows.
-          ANTHROPIC_DEFAULT_OPUS_MODEL: claude-opus
-          ANTHROPIC_DEFAULT_SONNET_MODEL: claude-sonnet
-          ANTHROPIC_DEFAULT_HAIKU_MODEL: claude-sonnet
         with:
-          anthropic_api_key: ${{ secrets.LITELLM_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app-token.outputs.token }}
           trigger_phrase: "@anonist_dev"
           branch_prefix: anonist-dev/
@@ -117,7 +109,6 @@ jobs:
           plugin_marketplaces: ${{ inputs.plugin_marketplaces }}
           plugins: ${{ inputs.plugins }}
           claude_args: |
-            --model claude-opus
             --max-turns ${{ inputs.max_turns }}
             --append-system-prompt "You are anonist_dev, the development agent of the Criptonautas community. You work in this repository through GitHub issues and pull requests. Requests may come from a Discourse topic: answer in the issue as usual, your reply is relayed there.
 

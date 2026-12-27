@@ -33,8 +33,7 @@ Topic de Discourse → agente anonist_dev → herramienta create_dev_task → is
 
 | Secret | Valor |
 | --- | --- |
-| `LITELLM_BASE_URL` | URL del proxy LiteLLM, sin `/v1` |
-| `LITELLM_API_KEY` | Virtual key de LiteLLM, limitada a `claude-opus` y `claude-sonnet`, con presupuesto |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Token del plan de Claude, de `claude setup-token`. Las ejecuciones usan los límites del plan; el crédito de API incluido en un plan no cubre esta Action |
 | `ANONIST_DEV_APP_ID` | App ID de `anonist-dev` |
 | `ANONIST_DEV_APP_PRIVATE_KEY` | Contenido de la clave `.pem` |
 | `DISCOURSE_API_KEY` | Opcional hasta configurar Discourse. API key de Discourse, usuario único `anonist_dev` (el usuario bot del agente), alcance granular Topics → write |
